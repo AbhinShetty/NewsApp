@@ -1,122 +1,145 @@
-import React, { useEffect,useState } from 'react'
-import NewsItem from './NewsItem'
+import React, { useEffect, useState } from 'react'
 import PropTypes from 'prop-types'
+import InfiniteScroll from 'react-infinite-scroll-component'
+import NewsItem from './NewsItem'
 import Spinner from './Spinner'
-import InfiniteScroll from 'react-infinite-scroll-component';
+import { capitalizeFirstLetter } from '../categories'
 
-
-const News = (props)=>
-{
-    const [articles, setArticles] = useState([])
-    const [loading, setLoading] = useState(true)
-    const [page, setPage] = useState(1)
-    const [totalResults, setTotalResults] = useState(0)
-    
-    const capitalizeFirstLetter = (string)=>{
-      return string.charAt(0).toUpperCase()+ string.slice(1);
-    }
-    
-    const updateNews =async()=> {
-      props.setProgress(10);
-      const url=`https://newsapi.org/v2/top-headlines?country=${props.country}&category=${props.category}&apiKey=${props.apiKey}&page=${page}&pageSize=${props.pageSize}`;
-      setLoading(true);
-      let data = await fetch(url);
-      props.setProgress(30);
-      let parsedData = await data.json();
-      props.setProgress(70);
-      setArticles(parsedData.articles)
-      setTotalResults(parsedData.totalResults)
-      setLoading(false)
-      props.setProgress(100);
-    }
-    
-    useEffect(() => {
-      document.title = `News Now - ${capitalizeFirstLetter(props.category)}`;
-      updateNews()
-    }, [])
-    
- 
-    const handlePrevClick= async()=>{
-      setPage(page-1)
-          updateNews()
-    }
-
-    const handleNextClick= async()=>{
-          setPage(page+1)
-          updateNews()
-    }
-
-    const fetchMoreData= async () => {
-      const url=`https://newsapi.org/v2/top-headlines?country=${props.country}&category=${props.category}&apiKey=${props.apiKey}&page=${page+1}&pageSize=${props.pageSize}`;
-      setPage(page+1)
-      let data = await fetch(url);
-      let parsedData = await data.json();
-      setArticles(articles.concat(parsedData.articles))
-      setTotalResults(parsedData.totalResults)
-    };
-
-
-  
-    return (
-      <>
-        <h1 className="text-center" style={{ margin: "30px 0px ",marginTop:'90px' }}>
-          News Now - Top Headlines:
-        </h1>
-        {loading && <Spinner/>}
-
-        <InfiniteScroll
-          dataLength={articles.length} //This is important field to render the next data
-          next={fetchMoreData}
-          hasMore={articles.length!==totalResults}
-          loader={<Spinner/>}
-        >
-        
-          <div className="container">
-        <div className="row">
-          {!loading &&
-            articles &&
-            articles.length > 0 &&
-            articles.map((element) => {
-              return (
-                <div className="col-md-4" key={element.url}>
-                  <NewsItem
-                    title={element.title ? element.title.slice(0, 50) : ""}
-                    description={
-                      element.description
-                        ? element.description.slice(0, 50)
-                        : ""
-                      }
-                      imageUrl={element.urlToImage}
-                      newsUrl={element.url}
-                      author={element.author}
-                      date={element.publishedAt}
-                    source={element.source.name}
-                  />
-                </div>
-               
-              );
-            })}
-        </div>
-         </div>
-            </InfiniteScroll>
-        
-      </>
-    );
-  }
-
-
-News.defaultProps = {
-  country: 'in',
-  pageSize: 12,
-  category:"general"
-
+// Cuts long text short and adds "..." only when something was cut off.
+const shorten = (text, max) => {
+  if (!text) return ''
+  return text.length > max ? `${text.slice(0, max).trimEnd()}...` : text
 }
 
-News.defaultProps = {
-country: PropTypes.string,
-pageSize: PropTypes.number,
-category:PropTypes.string
+const News = ({ country = 'in', category = 'general', pageSize = 12, apiKey, mode = 'light', setProgress = () => {} }) => {
+  const [articles, setArticles] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [page, setPage] = useState(1)
+  const [totalResults, setTotalResults] = useState(0)
+  const [error, setError] = useState('')
 
+  // Asks NewsAPI for one page of headlines. If anything goes wrong it throws an Error with a readable message.
+  const loadPage = async (pageNumber) => {
+    if (!apiKey) {
+      throw new Error('No API key found. Add REACT_APP_NEWS_API to your .env file (see the README).')
+    }
+    const params = new URLSearchParams({ country, category, apiKey, page: pageNumber, pageSize })
+    let response
+    try {
+      response = await fetch(`https://newsapi.org/v2/top-headlines?${params}`)
+    } catch (e) {
+      throw new Error('Could not reach NewsAPI. Check your internet connection.')
+    }
+    const data = await response.json().catch(() => ({}))
+    if (data.status !== 'ok' || !Array.isArray(data.articles)) {
+      throw new Error(data.message || 'NewsAPI did not send any articles.')
+    }
+    return data
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    document.title = `News Now - ${capitalizeFirstLetter(category)}`
+
+    const loadFirstPage = async () => {
+      setProgress(10)
+      try {
+        const data = await loadPage(1)
+        if (cancelled) return
+        setProgress(70)
+        setArticles(data.articles)
+        setTotalResults(data.totalResults)
+      } catch (e) {
+        if (cancelled) return
+        setError(e.message)
+      }
+      setLoading(false)
+      setProgress(100)
+    }
+
+    loadFirstPage()
+    return () => {
+      cancelled = true
+    }
+    // App gives every category its own key, so this page is rebuilt when the category changes
+    // and the request only has to run once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const fetchMoreData = async () => {
+    try {
+      const data = await loadPage(page + 1)
+      if (data.articles.length === 0) {
+        setTotalResults(articles.length) // the list ended earlier than totalResults said
+        return
+      }
+      setPage(page + 1)
+      setArticles((current) => current.concat(data.articles))
+      setTotalResults(data.totalResults)
+    } catch (e) {
+      // No more results (or the free plan's limit was reached): stop asking for more.
+      setTotalResults(articles.length)
+    }
+  }
+
+  return (
+    <>
+      <h1 className="text-center" style={{ margin: '30px 0px', marginTop: '90px' }}>
+        News Now - Top Headlines: {capitalizeFirstLetter(category)}
+      </h1>
+      {loading && <Spinner />}
+
+      {error && (
+        <div className="container">
+          <div className="alert alert-warning" role="alert">
+            <strong>Could not load the news.</strong> {error}
+          </div>
+        </div>
+      )}
+      {!loading && !error && articles.length === 0 && (
+        <p className="text-center">No headlines found for this category right now.</p>
+      )}
+
+      <InfiniteScroll
+        dataLength={articles.length} // tells the component how many items are on screen
+        next={fetchMoreData}
+        hasMore={!error && articles.length < totalResults}
+        loader={<Spinner />}
+        endMessage={
+          articles.length > 0 && <p className="text-center text-body-secondary my-4">You are all caught up.</p>
+        }
+      >
+        <div className="container">
+          <div className="row">
+            {!loading &&
+              articles.map((element, index) => (
+                <div className="col-md-4 mb-4" key={`${element.url}-${index}`}>
+                  <NewsItem
+                    title={shorten(element.title, 60)}
+                    description={shorten(element.description, 100)}
+                    imageUrl={element.urlToImage}
+                    newsUrl={element.url}
+                    author={element.author}
+                    date={element.publishedAt}
+                    source={element.source?.name}
+                    mode={mode}
+                  />
+                </div>
+              ))}
+          </div>
+        </div>
+      </InfiniteScroll>
+    </>
+  )
+}
+
+News.propTypes = {
+  country: PropTypes.string,
+  category: PropTypes.string,
+  pageSize: PropTypes.number,
+  apiKey: PropTypes.string,
+  mode: PropTypes.string,
+  setProgress: PropTypes.func,
 }
 
 export default News

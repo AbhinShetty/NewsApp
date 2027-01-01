@@ -1,58 +1,53 @@
+import './App.css'
 
-import './App.css';
-
-import React,{useState} from 'react'
-//eslint-disable-next-line
-import NavBar from './components/NavBar';
-import News from './components/News';
-import {
-  BrowserRouter as Router,
-  Routes,
-  Route
-} from "react-router-dom";
+import React, { useState } from 'react'
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
 import LoadingBar from 'react-top-loading-bar'
+import NavBar from './components/NavBar'
+import News from './components/News'
+import categories from './categories'
 
+const PAGE_SIZE = 12
+const COUNTRY = 'in'
 
-
-const App = ()=>{
+const App = () => {
   const [mode, setMode] = useState('light')
-  const toggleMode=()=>{
-    if(mode==='light'){
-      setMode('dark')
-      document.body.style.backgroundColor='grey';
-    }
-    else{
-      setMode('light');
-      document.body.style.backgroundColor='white';
-    }
+  const [progress, setProgress] = useState(0)
+  const apiKey = process.env.REACT_APP_NEWS_API
+
+  const toggleMode = () => {
+    const nextMode = mode === 'light' ? 'dark' : 'light'
+    setMode(nextMode)
+    document.documentElement.setAttribute('data-bs-theme', nextMode) // Bootstrap restyles the whole page
   }
 
- const pageSize=12;
- const apiKey=process.env.REACT_APP_NEWS_API
+  // The key makes React start a fresh News page (and a fresh request) when the category changes.
+  const newsPage = (category) => (
+    <News
+      key={category}
+      mode={mode}
+      setProgress={setProgress}
+      apiKey={apiKey}
+      pageSize={PAGE_SIZE}
+      country={COUNTRY}
+      category={category}
+    />
+  )
 
-const [progress, setProgress] = useState(0)
+  return (
+    <div>
+      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <NavBar mode={mode} toggleMode={toggleMode} />
+        <LoadingBar color="#f11946" progress={progress} />
+        <Routes>
+          <Route path="/" element={newsPage('general')} />
+          {categories.map((category) => (
+            <Route key={category} path={`/${category}`} element={newsPage(category)} />
+          ))}
+        </Routes>
+      </Router>
+    </div>
+  )
+}
 
-    return (
-      <div>  
-         <Router>
-       <NavBar mode={mode} toggleMode={toggleMode}/>
-       <LoadingBar
-        color='#f11946'
-        progress={progress}
-      />
-       <Routes>
-          <Route exact  path="/" element={<News setProgress={setProgress} apiKey={apiKey} key="general"  pageSize={pageSize} country={"in"} category= {"general"} />}> </Route>
-          <Route exact  path="/general" element={<News setProgress={setProgress} apiKey={apiKey} key="general"  pageSize={pageSize} country={"in"} category= {"general"} />}> </Route>
-          <Route exact  path="/business" element={<News setProgress={setProgress} apiKey={apiKey}  key="business" pageSize={pageSize} country={"in"}   category= {"business"} />}> </Route>
-          <Route exact  path="/entertainment" element={<News setProgress={setProgress} apiKey={apiKey} key="entertainment"  pageSize={pageSize} country={"in"}   category= {"entertainment"}/> }>  </Route>
-          <Route exact  path="/health" element={<News setProgress={setProgress} apiKey={apiKey} key="health"  pageSize={pageSize} country={"in"}   category= {"health"} />}> </Route>
-          <Route exact  path="/science" element={<News setProgress={setProgress} apiKey={apiKey}  key="science" pageSize={pageSize} country={"in"}  category= {"science"} />}> </Route>
-          <Route exact  path="/sports" element={<News setProgress={setProgress} apiKey={apiKey} key="sports"  pageSize={pageSize} country={"in"}  category= {"sports"} />}> </Route>
-          <Route exact  path="/technology" element={<News setProgress={setProgress} apiKey={apiKey}  key="technology" pageSize={pageSize} country={"in"}  category= {"technology"} />}> </Route>
-       </Routes>
-       </Router>
-      </div>
-    )
-  }
-
-export default App;
+export default App

@@ -1,70 +1,77 @@
-# Getting Started with Create React App
+# News Now
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A news reader built with React. It shows the top headlines by category, loads more stories as you scroll, and has a dark mode.
 
-## Available Scripts
+![News Now home page](docs/home.png)
 
-In the project directory, you can run:
+| Dark mode | On a phone |
+| --- | --- |
+| <img src="docs/dark-mode.png" alt="Dark mode" width="520"> | <img src="docs/phone.png" alt="Phone layout" width="200"> |
 
-### `npm start`
+*The pictures above use the sample headlines in `src/sampleOutput.json` (from August 2023), with plain colour blocks in place of the news photos.*
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+## Features
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+- Seven categories: business, entertainment, general, health, science, sports and technology. The menu highlights the one you are on
+- Infinite scroll: the next page of stories loads when you reach the bottom
+- Dark mode switch
+- Works on phones (the menu folds into a button)
+- If NewsAPI cannot be reached, or refuses the request, you get a clear message instead of a blank page
+- Stories open in a new tab, and a placeholder picture is shown when a story has no photo
 
-### `npm test`
+## Run it on your computer
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+You need Node.js 18 or newer and a free NewsAPI key ([get one here](https://newsapi.org/register)).
 
-### `npm run build`
+```bash
+git clone https://github.com/AbhinShetty/NewsApp.git
+cd NewsApp
+npm install
+cp .env.example .env     # then open .env and paste your key after REACT_APP_NEWS_API=
+npm start                # opens http://localhost:3000
+```
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+Your key stays in `.env`, which is in `.gitignore`, so it is never committed.
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+## Good to know about the free NewsAPI plan
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+- **It only works on localhost.** The free plan does not allow requests from a website on the internet, so this app cannot be hosted with the free key. That is why there is no live demo link. To host it you would need a paid plan, or a tiny server in the middle that holds the key.
+- **100 requests per day**, and stories are delayed by 24 hours. Reloading the page a lot uses them up, and in development React calls twice on purpose.
+- The key is sent from the browser, so anyone can see it in the network tab. That is fine for a free key, but never put a paid key in a front-end app.
 
-### `npm run eject`
+See the [NewsAPI pricing page](https://newsapi.org/pricing) for the current rules.
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+## Scripts
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+| Command | What it does |
+| --- | --- |
+| `npm start` | Runs the app in development |
+| `npm test` | Runs the tests (8 tests, no internet or key needed, NewsAPI is faked) |
+| `npm run build` | Makes the production files in `build/` |
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+## Built with
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+React 18, React Router 6, Bootstrap 5, `react-infinite-scroll-component`, `react-top-loading-bar`, and the [NewsAPI](https://newsapi.org) top-headlines endpoint. Created with Create React App.
 
-## Learn More
+## Project structure
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+```
+public/
+  news-placeholder.svg   picture shown when a story has no photo
+src/
+  App.js                 routes, dark mode, loading bar
+  categories.js          the list of categories (menu and routes use it)
+  components/
+    NavBar.js            menu and dark mode switch
+    News.js              loads stories from NewsAPI, infinite scroll, error message
+    NewsItem.js          one story card
+    Spinner.js           loading picture
+  sampleOutput.json      example NewsAPI answer, used by the tests
+docs/                    screenshots
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+## Ideas for later
 
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+- Search box and a country picker
+- A small server in front of NewsAPI, so the key stays private and the app can be hosted
+- Save stories to read later
